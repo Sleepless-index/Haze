@@ -15,7 +15,12 @@ import coil.fetch.Fetcher
 import coil.request.Options
 import coil.size.Scale
 import coil.size.pxOrElse
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
@@ -64,25 +69,32 @@ class ThumbCacheFetcher(
         }
 
         try {
-            val src = ImageDecoder.createSource(context.contentResolver, uri)
-            val bmp = ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val sw = info.size.width
-                val sh = info.size.height
-                val kw = w.toFloat() / sw
-                val kh = h.toFloat() / sh
-                val k = if (fill) maxOf(kw, kh) else minOf(kw, kh)
-                // Only ever shrink: never upscale (that would be blurry).
-                if (k < 1f) decoder.setTargetSize(maxOf(1, Math.round(sw * k)), maxOf(1, Math.round(sh * k)))
+            // Only a few decodes at once. A tile that scrolls away while waiting for its turn is
+            // cancelled and never decoded, so a fast scroll doesn't build a backlog of stale work.
+            gate.withPermit {
+                currentCoroutineContext().ensureActive()
+                val src = ImageDecoder.createSource(context.contentResolver, uri)
+                val bmp = ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val sw = info.size.width
+                    val sh = info.size.height
+                    val kw = w.toFloat() / sw
+                    val kh = h.toFloat() / sh
+                    val k = if (fill) maxOf(kw, kh) else minOf(kw, kh)
+                    // Only ever shrink: never upscale (that would be blurry).
+                    if (k < 1f) decoder.setTargetSize(maxOf(1, Math.round(sw * k)), maxOf(1, Math.round(sh * k)))
+                }
+                val target = if (bmp.hasAlpha()) png else jpg
+                val tmp = File(dir, "$name.tmp")
+                tmp.outputStream().use { out ->
+                    if (bmp.hasAlpha()) bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    else bmp.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                }
+                if (!tmp.renameTo(target)) tmp.delete()
+                result(bmp)
             }
-            val target = if (bmp.hasAlpha()) png else jpg
-            val tmp = File(dir, "$name.tmp")
-            tmp.outputStream().use { out ->
-                if (bmp.hasAlpha()) bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-                else bmp.compress(Bitmap.CompressFormat.JPEG, 95, out)
-            }
-            if (!tmp.renameTo(target)) tmp.delete()
-            result(bmp)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             null
         }
@@ -104,6 +116,7 @@ class ThumbCacheFetcher(
 
     companion object {
         const val DIR = "thumbs"
+        private val gate = Semaphore(4)
         private const val MAX_BYTES = 400L * 1024 * 1024
 
         private fun roundUp(v: Int) = ((v.coerceAtLeast(64) + 63) / 64) * 64

@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import sleepless_index.haze.data.thumbRequest
 import coil.imageLoader
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.util.lerp
@@ -275,6 +276,7 @@ fun DurationBadge(durationMs: Long, modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 @Composable
 fun MediaCollection(
     entries: List<Entry>,
@@ -329,6 +331,7 @@ fun MediaCollection(
         var queued = emptyList<coil.request.Disposable>()
         androidx.compose.runtime.snapshotFlow { gridState.firstVisibleItemIndex to gridState.layoutInfo.visibleItemsInfo.size }
             .distinctUntilChanged()
+            .debounce(160)
             .collect { (first, visible) ->
                 queued.forEach { it.dispose() }
                 val from = first + visible
@@ -344,6 +347,7 @@ fun MediaCollection(
         var queued = emptyList<coil.request.Disposable>()
         androidx.compose.runtime.snapshotFlow { staggeredState.firstVisibleItemIndex to staggeredState.layoutInfo.visibleItemsInfo.size }
             .distinctUntilChanged()
+            .debounce(160)
             .collect { (first, visible) ->
                 queued.forEach { it.dispose() }
                 val from = first + visible

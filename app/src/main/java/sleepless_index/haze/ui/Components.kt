@@ -35,6 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -362,18 +365,38 @@ fun CompactMenuItem(
 }
 
 
+/** Shared clock for every loading shimmer: one animation for all tiles, running only while some tile loads. */
+class ShimmerClock {
+    var active by mutableIntStateOf(0)
+    val phase = androidx.compose.animation.core.Animatable(0f)
+}
+
+val LocalShimmerClock = androidx.compose.runtime.staticCompositionLocalOf<ShimmerClock?> { null }
+
+@Composable
+fun ProvideShimmer(content: @Composable () -> Unit) {
+    val clock = remember { ShimmerClock() }
+    LaunchedEffect(clock.active > 0) {
+        if (clock.active > 0) {
+            while (true) {
+                clock.phase.snapTo(0f)
+                clock.phase.animateTo(1f, tween(1300, easing = androidx.compose.animation.core.LinearEasing))
+            }
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalShimmerClock provides clock, content = content)
+}
+
 /** A soft moving sheen for thumbnails that are still loading. Only apply it until the image is in. */
 fun Modifier.shimmer(base: Color = Color(0xFF1A1A1A)): Modifier = composed {
-    val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "shimmer").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.LinearEasing),
-        ),
-        label = "shimmerT",
-    )
+    val clock = LocalShimmerClock.current
+    androidx.compose.runtime.DisposableEffect(clock) {
+        clock?.let { it.active++ }
+        onDispose { clock?.let { it.active-- } }
+    }
     val hi = androidx.compose.ui.graphics.lerp(base, Color.White, 0.10f)
     this.drawBehind {
+        val t = clock?.phase?.value ?: 0.5f
         val w = size.width.coerceAtLeast(1f)
         val x = -w + 2f * w * t
         drawRect(base)

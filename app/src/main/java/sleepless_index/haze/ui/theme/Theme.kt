@@ -121,7 +121,7 @@ fun GalleryTheme(prefs: Prefs, content: @Composable () -> Unit) {
             androidx.compose.material3.LocalTextStyle.current.merge(
                 androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
             ),
-            content = content,
+            content = { sleepless_index.haze.ui.ProvideShimmer(content) },
         )
     }
 }

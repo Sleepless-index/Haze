@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +67,7 @@ fun FastScroller(
     if (itemCount < 2) return
     val cs = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
+    val wedge = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
     val density = LocalDensity.current
     val count by rememberUpdatedState(itemCount)
     val jump by rememberUpdatedState(onJump)
@@ -82,7 +85,8 @@ fun FastScroller(
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val handle = 44.dp
+        val handleW = 38.dp
+        val handle = 56.dp
         val trackPx = with(density) { (maxHeight - topPad - bottomPad - handle).toPx() }.coerceAtLeast(1f)
         val liveFraction = (firstVisible().toFloat() / (count - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
         val fraction = if (dragging) dragFraction else liveFraction
@@ -90,9 +94,19 @@ fun FastScroller(
         val index = (fraction * (count - 1)).roundToInt().coerceIn(0, count - 1)
         val label = labelFor(index)
 
-        // While dragging, scroll to where the handle is. Light tick whenever the month changes.
-        LaunchedEffect(dragging, index) {
-            if (dragging) jump(index)
+        // While dragging, scroll to where the handle is: at most one jump per frame, so fast drags
+        // never queue up work for positions the finger has already left.
+        LaunchedEffect(dragging) {
+            if (!dragging) return@LaunchedEffect
+            var last = -1
+            while (true) {
+                androidx.compose.runtime.withFrameNanos { }
+                val i = (dragFraction * (count - 1)).roundToInt().coerceIn(0, count - 1)
+                if (i != last) {
+                    last = i
+                    jump(i)
+                }
+            }
         }
         LaunchedEffect(label, dragging) {
             if (dragging) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -115,21 +129,22 @@ fun FastScroller(
                         fontWeight = FontWeight.SemiBold,
                         color = cs.onBackground,
                         modifier = Modifier
-                            .padding(end = 10.dp)
+                            .padding(end = 8.dp)
                             .clip(RoundedCornerShape(24.dp))
                             .background(cs.surfaceVariant)
                             .border(1.dp, cs.outline, RoundedCornerShape(24.dp))
                             .padding(horizontal = 18.dp, vertical = 11.dp),
                     )
                 }
+                // A wedge stuck to the screen edge: rounded on the inside, flat against the side.
                 Box(
                     Modifier
-                        .padding(end = 4.dp)
-                        .size(handle)
-                        .clip(CircleShape)
+                        .width(handleW)
+                        .height(handle)
+                        .clip(wedge)
                         .background(cs.surfaceVariant)
-                        .border(1.dp, cs.outline, CircleShape)
-                        .pointerInput(Unit) {
+                        .border(1.dp, cs.outline, wedge)
+                        .pointerInput(trackPx) {
                             detectDragGestures(
                                 onDragStart = {
                                     dragFraction = (firstVisible().toFloat() / (count - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -145,7 +160,7 @@ fun FastScroller(
                     contentAlignment = Alignment.Center,
                 ) {
                     val arrow = cs.onBackground
-                    Canvas(Modifier.size(18.dp)) {
+                    Canvas(Modifier.size(16.dp)) {
                         val w = size.width
                         val h = size.height
                         val up = Path().apply {
