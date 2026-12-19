@@ -176,6 +176,11 @@ private val MaxPillWallPressDp = 4.dp
 private val MagPillExtraWidthDp = 16.dp
 private val MagPillExtraHeightDp = 17.dp
 
+private fun packSize(s: IntSize): Long = (s.width.toLong() shl 32) or (s.height.toLong() and 0xFFFFFFFFL)
+
+private fun packOffset(o: Offset): Long =
+	(o.x.toRawBits().toLong() shl 32) or (o.y.toRawBits().toLong() and 0xFFFFFFFFL)
+
 private class NavBarLayoutState(count: Int) {
 	var rowCoords: LayoutCoordinates? = null
 	private var lastRowSize: Long = Long.MIN_VALUE
@@ -187,7 +192,7 @@ private class NavBarLayoutState(count: Int) {
 	var layoutTick by mutableIntStateOf(0)
 
 	fun onRowPlaced(coords: LayoutCoordinates) {
-		val size = coords.size.packedValue
+		val size = packSize(coords.size)
 		if (rowCoords !== coords || lastRowSize != size) {
 			rowCoords = coords
 			lastRowSize = size
@@ -199,11 +204,11 @@ private class NavBarLayoutState(count: Int) {
 		if (index !in itemCoords.indices) return
 		val rc = rowCoords
 		val pos = if (rc != null && rc.isAttached) {
-			rc.localPositionOf(coords, Offset.Zero).packedValue
+			packOffset(rc.localPositionOf(coords, Offset.Zero))
 		} else {
-			coords.positionInParent().packedValue
+			packOffset(coords.positionInParent())
 		}
-		val size = coords.size.packedValue
+		val size = packSize(coords.size)
 		if (itemCoords[index] !== coords || lastPos[index] != pos || lastSize[index] != size) {
 			itemCoords[index] = coords
 			lastPos[index] = pos
