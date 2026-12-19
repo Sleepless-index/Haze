@@ -8,6 +8,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,7 +58,8 @@ data class PermState(
 }
 
 /**
- * Explains the single permission the app needs and whether it has been granted.
+ * Explains the permissions the app needs and whether each has been granted, in a Material 3 list:
+ * tonal icon, title and one line of why, then an "Allow" pill or a check. Tap a row to grant it.
  * First-run gate when [onBack] is null; reachable from Settings afterwards.
  */
 @Composable
@@ -67,141 +71,143 @@ fun PermissionsScreen(
     onBack: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
-    Box(
+    Column(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(cs.primary.copy(alpha = 0.16f), cs.background, cs.background)))
+            .background(cs.background)
+            .statusBarsPadding(),
     ) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(48.dp)) {
-                if (onBack != null) {
-                    GIconButton(GIcons.Back, "Back", onClick = onBack, modifier = Modifier.align(Alignment.CenterStart))
-                }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(48.dp)) {
+            if (onBack != null) {
+                GIconButton(GIcons.Back, "Back", onClick = onBack, modifier = Modifier.align(Alignment.CenterStart))
             }
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier.size(88.dp).clip(CircleShape).background(cs.primary.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(GIcons.Image, null, tint = cs.primary, modifier = Modifier.size(40.dp)) }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                "Let Haze see your photos",
+                fontSize = 28.sp,
+                lineHeight = 34.sp,
+                fontWeight = FontWeight.Bold,
+                color = cs.onBackground,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Haze needs a few permissions to show and manage the photos and videos on your phone.",
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                color = cs.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            Spacer(Modifier.height(28.dp))
             Column(
                 Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                Text(
-                    "Permissions",
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = cs.onBackground,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    "Gallery needs these to show and manage your media. Tap one to learn why.",
-                    fontSize = 13.sp,
-                    color = cs.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-                PermCard(
-                    icon = GIcons.Image,
-                    title = "Read media images",
-                    optional = false,
-                    granted = state.images,
-                    why = "Needed to show the photos stored on your phone. Nothing is uploaded anywhere.",
-                    onAllow = onRequestMedia,
-                )
-                PermCard(
-                    icon = GIcons.VideoAlbum,
-                    title = "Read media videos",
-                    optional = false,
-                    granted = state.videos,
-                    why = "Needed to show and play your videos.",
-                    onAllow = onRequestMedia,
-                )
-                PermCard(
-                    icon = GIcons.Move,
-                    title = "Access to all files",
-                    optional = false,
-                    granted = state.allFiles,
-                    why = "Lets Gallery move and rename files and albums (also on the SD card), read a photo's location, and delete without extra prompts.",
-                    onAllow = onRequestAllFiles,
-                )
-                Box(Modifier.size(8.dp))
-            }
-            Text(
-                if (state.all) "All set" else "Allow access",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = cs.onPrimary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(cs.primary)
-                    .bounceClick(onClick = { if (!state.all) onGrantAll() else onBack?.invoke() })
-                    .padding(vertical = 11.dp),
-            )
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(cs.surface)
+                    .border(1.dp, cs.outline, RoundedCornerShape(28.dp))
+                    .padding(8.dp),
+            ) {
+                PermRow(GIcons.Image, "Photos", "Show the pictures stored on your phone", state.images, onRequestMedia)
+                PermDivider()
+                PermRow(GIcons.VideoAlbum, "Videos", "Show and play your videos", state.videos, onRequestMedia)
+                PermDivider()
+                PermRow(GIcons.Folder, "All files access", "Move, rename and delete files and albums, also on the SD card", state.allFiles, onRequestAllFiles)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                Icon(GIcons.Lock, null, tint = cs.onSurfaceVariant, modifier = Modifier.padding(top = 1.dp).size(18.dp))
+                Text(
+                    "Your photos stay on this device. Haze has no account and uploads nothing.",
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
         }
+        Text(
+            when {
+                state.all -> "All set"
+                state.media -> "Allow all files access"
+                else -> "Allow access"
+            },
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = cs.onPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .navigationBarsPadding()
+                .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(cs.primary)
+                .bounceClick(onClick = { if (!state.all) onGrantAll() else onBack?.invoke() })
+                .padding(vertical = 17.dp),
+        )
     }
 }
 
 @Composable
-private fun PermCard(
+private fun PermDivider() {
+    Box(Modifier.fillMaxWidth().padding(start = 70.dp, end = 16.dp).height(1.dp).background(MaterialTheme.colorScheme.outline))
+}
+
+@Composable
+private fun PermRow(
     icon: ImageVector,
     title: String,
-    optional: Boolean,
+    support: String,
     granted: Boolean,
-    why: String,
     onAllow: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    var open by remember { mutableStateOf(false) }
-    val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "chevron")
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(cs.surface.copy(alpha = 0.9f))
-            .bounceClick(onClick = { open = !open })
-            .padding(horizontal = 14.dp, vertical = 9.dp)
-            .animateContentSize(tween(220)),
+            .then(if (granted) Modifier else Modifier.bounceClick(onClick = onAllow))
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(
-                Modifier.size(36.dp).clip(CircleShape).background(cs.primary.copy(alpha = 0.22f)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(icon, null, tint = cs.primary, modifier = Modifier.size(18.dp)) }
-            Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onBackground)
-                Text(
-                    (if (optional) "Optional · " else "") + if (granted) "Granted" else "Not granted",
-                    fontSize = 12.sp,
-                    color = if (granted) cs.primary else cs.onSurfaceVariant,
-                )
-            }
-            Icon(GIcons.ChevronDown, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp).rotate(turn))
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(cs.primary.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = cs.primary, modifier = Modifier.size(22.dp)) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = cs.onBackground)
+            Text(support, fontSize = 13.sp, lineHeight = 18.sp, color = cs.onSurfaceVariant)
         }
-        AnimatedVisibility(
-            visible = open,
-            enter = expandVertically(tween(220)) + fadeIn(tween(220)),
-            exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
-        ) {
-            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(why, fontSize = 12.sp, color = cs.onSurfaceVariant)
-                if (!granted) {
-                    Text(
-                        "Allow",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = cs.onPrimary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(cs.primary)
-                            .bounceClick(onClick = onAllow)
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
-                    )
-                }
-            }
+        if (granted) {
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(cs.primary.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(GIcons.Check, "Granted", tint = cs.primary, modifier = Modifier.size(20.dp)) }
+        } else {
+            Text(
+                "Allow",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(cs.primary.copy(alpha = 0.18f))
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+            )
         }
     }
 }

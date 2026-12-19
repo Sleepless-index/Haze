@@ -13,8 +13,8 @@ android {
         applicationId = "sleepless_index.haze"
         minSdk = 29
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.3.17"
+        versionCode = 21
+        versionName = "0.3.18"
     }
 
     // Release signing: reads KEYSTORE_FILE / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD

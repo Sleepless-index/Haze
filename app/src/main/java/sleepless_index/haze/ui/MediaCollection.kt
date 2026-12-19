@@ -523,6 +523,31 @@ fun MediaCollection(
                 }
             }
         }
+        if (entries.size > 40) {
+            val monthFmt = remember { java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.getDefault()) }
+            val zone = remember { java.time.ZoneId.systemDefault() }
+            val headerOffset = if (header != null) 1 else 0
+            FastScroller(
+                itemCount = if (currentLayout == LayoutMode.GRID) entries.size else masonryEntries.size,
+                firstVisible = {
+                    if (currentLayout == LayoutMode.GRID) (gridState.firstVisibleItemIndex - headerOffset).coerceAtLeast(0)
+                    else (staggeredState.firstVisibleItemIndex - headerOffset).coerceAtLeast(0)
+                },
+                scrolling = {
+                    if (currentLayout == LayoutMode.GRID) gridState.isScrollInProgress else staggeredState.isScrollInProgress
+                },
+                labelFor = { i ->
+                    val list: List<Entry> = if (currentLayout == LayoutMode.GRID) entries else masonryEntries
+                    val e = list.getOrNull(i)
+                    if (e == null) "" else java.time.Instant.ofEpochMilli(e.dateMs).atZone(zone).format(monthFmt)
+                },
+                onJump = { i ->
+                    if (currentLayout == LayoutMode.GRID) gridState.scrollToItem(i + headerOffset)
+                    else staggeredState.scrollToItem(i + headerOffset)
+                },
+                bottomPad = bottomPad,
+            )
+        }
     }
 }
 
