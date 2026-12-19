@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -291,16 +292,30 @@ val NavTabs = listOf(
 
 @Composable
 fun NavPill(current: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    PillBar(modifier) {
-        NavTabs.forEach { t ->
-            PillItem(
-                icon = t.icon,
-                label = t.label,
-                selected = t.route == current,
-                onClick = { onSelect(t.route) },
-                modifier = Modifier.weight(1f),
-            )
-        }
+    val cs = MaterialTheme.colorScheme
+    val items = remember { NavTabs.mapIndexed { i, t -> FloatingNavBarItem(i, t.label, t.icon) } }
+    val selectedId = NavTabs.indexOfFirst { it.route == current }.coerceAtLeast(0)
+    val colors = FloatingNavBarColors(
+        container = cs.surface,
+        selectedContainer = cs.primary.copy(alpha = 0.22f).compositeOver(cs.surface),
+        selectedContent = cs.primary,
+        unselectedContent = cs.onSurfaceVariant,
+    )
+    Box(
+        modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        FloatingNavBar(
+            items = items,
+            selectedId = selectedId,
+            showLabels = true,
+            colors = colors,
+            onItemSelected = { id -> onSelect(NavTabs[id].route) },
+            onItemReselected = { },
+        )
     }
 }
 

@@ -42,3 +42,7 @@ Kotlin, Jetpack Compose, Room, DataStore, Coil, Media3. Package `sleepless_index
 
 - Android 10 has no system trash, so deleting there is permanent after the system prompt.
 - Rare audio codecs (DTS, some E-AC3) depend on the device's decoders.
+
+## License
+
+Haze is licensed under the GNU GPL v3 (see `LICENSE`). The floating navigation bar is adapted from [DropSauce](https://github.com/HuzaifaKhalid1311/DropSauce) (GPL-3.0).
