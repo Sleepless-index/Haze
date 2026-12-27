@@ -540,6 +540,8 @@ fun SettingsScreen(vm: GalleryViewModel, onBack: () -> Unit, onOpenPermissions: 
 
             SectionLabel("Storage")
             CardGroup {
+                ToggleRow("Delete permanently", prefs.deletePermanently) { vm.setDeletePermanently(it) }
+                divider()
                 var daysMenu by remember { mutableStateOf(false) }
                 Box {
                     Row(

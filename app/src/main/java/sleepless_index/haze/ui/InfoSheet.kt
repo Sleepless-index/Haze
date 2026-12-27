@@ -131,8 +131,8 @@ private fun basicInfo(item: MediaItem): Info {
         resSub = if (w > 0 && h > 0) "$w × $h" else ""
     }
     return Info(
-        path = if (item.id < 0) "Vault (private to this app)" else ("/storage/emulated/0/" + item.relativePath).trimEnd('/'),
-        folderName = if (item.id < 0) "Vault" else item.relativePath.trimEnd('/').substringAfterLast('/').ifBlank { "Storage" },
+        path = ("/storage/emulated/0/" + item.relativePath).trimEnd('/'),
+        folderName = item.relativePath.trimEnd('/').substringAfterLast('/').ifBlank { "Storage" },
         sizeTop = formatSize(item.sizeBytes),
         sizeSub = typeName(item),
         resTop = resTop,

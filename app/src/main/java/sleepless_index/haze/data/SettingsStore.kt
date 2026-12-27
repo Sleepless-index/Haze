@@ -31,6 +31,7 @@ data class Prefs(
     val autoNext: Boolean = false,
     val bgPlay: Boolean = false,
     val frameTools: Boolean = true,
+    val deletePermanently: Boolean = false,
     val trashDays: Int = 30,
     /** 0 = pick per video, 1 = always landscape, 2 = always portrait (set by the rotate button). */
     val playerOrientation: Int = 0,
@@ -40,7 +41,6 @@ data class Prefs(
     val hiddenFolders: Set<String> = emptySet(),
     /** Custom album covers, each as "bucketId:itemId". */
     val covers: Set<String> = emptySet(),
-    val vaultLock: String = "",
     val stripLocation: Boolean = true,
 ) {
     companion object {
@@ -68,13 +68,13 @@ class SettingsStore(private val context: Context) {
     private val kAutoNext = booleanPreferencesKey("autoNext")
     private val kBgPlay = booleanPreferencesKey("bgPlay")
     private val kFrameTools = booleanPreferencesKey("frameTools")
+    private val kDeletePermanently = booleanPreferencesKey("deletePermanently")
     private val kTrashDays = intPreferencesKey("trashDays")
     private val kPlayerOrientation = intPreferencesKey("playerOrientation")
     private val kPinned = stringSetPreferencesKey("pinnedAlbums")
     private val kHidden = stringSetPreferencesKey("hiddenAlbums")
     private val kHiddenFolders = stringSetPreferencesKey("hiddenFolders")
     private val kCovers = stringSetPreferencesKey("albumCovers")
-    private val kVaultLock = stringPreferencesKey("vaultLock")
     private val kStripLocation = booleanPreferencesKey("stripLocation")
 
     val flow: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -91,13 +91,13 @@ class SettingsStore(private val context: Context) {
             autoNext = p[kAutoNext] ?: false,
             bgPlay = p[kBgPlay] ?: false,
             frameTools = p[kFrameTools] ?: true,
+            deletePermanently = p[kDeletePermanently] ?: false,
             trashDays = p[kTrashDays] ?: 30,
             playerOrientation = p[kPlayerOrientation] ?: 0,
             pinned = (p[kPinned] ?: emptySet()).mapNotNull { it.toLongOrNull() }.toSet(),
             hidden = (p[kHidden] ?: emptySet()).mapNotNull { it.toLongOrNull() }.toSet(),
             hiddenFolders = p[kHiddenFolders] ?: emptySet(),
             covers = p[kCovers] ?: emptySet(),
-            vaultLock = p[kVaultLock] ?: "",
             stripLocation = p[kStripLocation] ?: true,
         )
     }
@@ -115,11 +115,11 @@ class SettingsStore(private val context: Context) {
     suspend fun setAutoNext(v: Boolean) { context.dataStore.edit { it[kAutoNext] = v } }
     suspend fun setBgPlay(v: Boolean) { context.dataStore.edit { it[kBgPlay] = v } }
     suspend fun setFrameTools(v: Boolean) { context.dataStore.edit { it[kFrameTools] = v } }
+    suspend fun setDeletePermanently(v: Boolean) { context.dataStore.edit { it[kDeletePermanently] = v } }
     suspend fun setPlayerOrientation(v: Int) { context.dataStore.edit { it[kPlayerOrientation] = v } }
     suspend fun setTrashDays(v: Int) { context.dataStore.edit { it[kTrashDays] = v } }
 
     suspend fun setStripLocation(v: Boolean) { context.dataStore.edit { it[kStripLocation] = v } }
-    suspend fun setVaultLock(v: String) { context.dataStore.edit { it[kVaultLock] = v } }
 
     suspend fun setPinned(id: Long, on: Boolean) {
         context.dataStore.edit { p ->

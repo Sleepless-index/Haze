@@ -13,7 +13,6 @@ A fast, local-only gallery for Android. AMOLED-minimal, no tracking. The only ne
 - Trash with days-left badges, delete-all and a choice of how long to keep items
 - Viewer with zoom, a swipeable thumbnail strip, a details sheet and a blurred ambient background
 - Clean up: find duplicates, similar photos, old screenshots and large videos, review them, and move them to Trash
-- Vault with its own lock (PIN, pattern or password)
 - Photo editor: crop, rotate, straighten, adjustments, filters, undo / redo (saves a copy)
 - Video editor: trim, crop, rotate, adjustments, filters, mute, undo / redo (exports a copy)
 - Edit the date taken, remove location, and share photos without their GPS position

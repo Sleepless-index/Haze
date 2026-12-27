@@ -63,7 +63,6 @@ fun GalleryRoot(
     onGrantAll: () -> Unit,
     onRequestMedia: () -> Unit,
     onRequestAllFiles: () -> Unit,
-    onSecure: (Boolean) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
 
@@ -84,13 +83,6 @@ fun GalleryRoot(
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val isTab = route in TabRoutes
-
-    val vaultOpen by vm.vaultUnlocked.collectAsStateWithLifecycle()
-    LaunchedEffect(vaultOpen, route) { onSecure(vaultOpen && (route == "vault" || route?.startsWith("viewer") == true || route?.startsWith("player") == true || route?.startsWith("editor") == true || route?.startsWith("videoedit") == true)) }
-    // Leaving the vault locks it again.
-    LaunchedEffect(route) {
-        if (vaultOpen && route != null && route != "vault" && !route.startsWith("viewer") && !route.startsWith("player") && !route.startsWith("videoedit")) vm.lockVault()
-    }
 
     BackHandler(enabled = selectMode) { vm.clearSelection() }
     LaunchedEffect(route) { vm.clearSelection() }
@@ -117,7 +109,6 @@ fun GalleryRoot(
                     onOpenAlbum = { id -> nav.navigate("album/$id") },
                     onOpenSmart = { kind -> nav.navigate("smart/$kind") },
                     onOpenSettings = { nav.navigate("settings") },
-                    onOpenVault = { nav.navigate("vault") },
                     onOpenCleanup = { nav.navigate("cleanup") },
                     onOpenStorage = { nav.navigate("storage") },
                     onPickCover = { id -> nav.navigate("cover/$id") },
@@ -179,17 +170,6 @@ fun GalleryRoot(
                 CleanupReviewScreen(
                     vm = vm,
                     kind = entry.arguments?.getString("kind") ?: "duplicates",
-                    onBack = { nav.popBackStack() },
-                    onOpen = openViewer,
-                )
-            }
-            composable(
-                route = "vault",
-                enterTransition = { slideInHorizontally(tween(300)) { it / 5 } + fadeIn(tween(300)) },
-                popExitTransition = { slideOutHorizontally(tween(260)) { it / 5 } + fadeOut(tween(220)) },
-            ) {
-                VaultScreen(
-                    vm = vm,
                     onBack = { nav.popBackStack() },
                     onOpen = openViewer,
                 )

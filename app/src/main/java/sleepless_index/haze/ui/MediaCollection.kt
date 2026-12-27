@@ -619,6 +619,7 @@ fun SelectionBar(
         TrashConfirm(
             items = chosen,
             trashDays = vm.prefs.value.trashDays,
+            permanent = vm.prefs.value.deletePermanently,
             onConfirm = { confirmTrash = false; vm.requestTrash(chosen) },
             onDismiss = { confirmTrash = false },
         )

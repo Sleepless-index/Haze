@@ -138,12 +138,10 @@ fun ViewerScreen(
     var autoHidden by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var confirmTrash by remember { mutableStateOf(false) }
-    var confirmVault by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     // null = closed, false = copy to album, true = move to album
     var picker by remember { mutableStateOf<Boolean?>(null) }
     val context = LocalContext.current
-    val inVault = list[pagerState.currentPage.coerceIn(0, list.lastIndex)].id < 0
     val current = list[pagerState.currentPage.coerceIn(0, list.lastIndex)]
     val isFav = current.id in favs
 
@@ -257,7 +255,6 @@ fun ViewerScreen(
                                 showInfo = true
                             },
                         )
-                        if (!inVault) {
                             if (!current.isVideo) {
                                 CompactMenuItem(
                                     text = { Text("Set as wallpaper") },
@@ -295,21 +292,14 @@ fun ViewerScreen(
                                     picker = true
                                 },
                             )
-                            CompactMenuItem(
-                                text = { Text("Move to Vault") },
-                                onClick = {
-                                    menu = false
-                                    confirmVault = true
-                                },
-                            )
-                        }
+                        
                     }
                 }
             }
         }
 
         AnimatedVisibility(
-            visible = chrome && !current.isVideo && !inVault,
+            visible = chrome && !current.isVideo,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomBarH + 6.dp),
             enter = fadeIn(tween(180)) + scaleIn(tween(200)),
             exit = fadeOut(tween(140)) + scaleOut(tween(160)),
@@ -331,20 +321,7 @@ fun ViewerScreen(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (list.size > 1) FilmStrip(list, pagerState)
-                if (inVault) {
-                    PillBar {
-                        PillItem(
-                            icon = GIcons.Unlock, label = "Unhide", selected = false,
-                            onClick = { vm.vaultRestore(listOf(current)) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        PillItem(
-                            icon = GIcons.Trash, label = "Delete", selected = false,
-                            onClick = { vm.vaultDelete(listOf(current)) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                } else PillBar {
+                PillBar {
                     PillItem(
                         icon = GIcons.Share, label = "Share", selected = false,
                         onClick = { sleepless_index.haze.util.shareItems(context, listOf(current), vm.prefs.value.stripLocation) },
@@ -380,15 +357,9 @@ fun ViewerScreen(
         TrashConfirm(
             items = listOf(current),
             trashDays = vm.prefs.value.trashDays,
+            permanent = vm.prefs.value.deletePermanently,
             onConfirm = { confirmTrash = false; vm.requestTrash(listOf(current)) },
             onDismiss = { confirmTrash = false },
-        )
-    }
-    if (confirmVault) {
-        VaultConfirm(
-            items = listOf(current),
-            onConfirm = { confirmVault = false; vm.moveToVault(listOf(current)) },
-            onDismiss = { confirmVault = false },
         )
     }
     picker?.let { move ->

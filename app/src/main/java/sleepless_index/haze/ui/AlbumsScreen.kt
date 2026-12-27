@@ -241,7 +241,6 @@ fun AlbumsScreen(
     onOpenAlbum: (Long) -> Unit,
     onOpenSmart: (String) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenVault: () -> Unit,
     onOpenCleanup: () -> Unit,
     onOpenStorage: () -> Unit = {},
     onPickCover: (Long) -> Unit = {},
@@ -335,11 +334,6 @@ fun AlbumsScreen(
                     }
                 }
             }
-            item(key = "smart_vault") {
-                StaggerIn(3) {
-                    SmartTile(GIcons.Lock, "Vault", "", cs.onBackground, onOpenVault)
-                }
-            }
             item(key = "smart_cleanup") {
                 StaggerIn(4) {
                     SmartTile(
@@ -349,7 +343,7 @@ fun AlbumsScreen(
                     )
                 }
             }
-            item(key = "smart_storage") {
+            item(key = "smart_storage", span = { GridItemSpan(if (Build.VERSION.SDK_INT >= 30) maxLineSpan else 1) }) {
                 StaggerIn(5) {
                     SmartTile(
                         GIcons.Storage, "Storage",

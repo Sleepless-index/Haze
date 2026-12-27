@@ -83,7 +83,6 @@ private fun SelectionBarHost(
     source: List<MediaItem>,
     trash: Boolean,
     modifier: Modifier = Modifier,
-    vault: Boolean = false,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -93,11 +92,7 @@ private fun SelectionBarHost(
     ) {
         Box {
             BottomFade(Modifier.align(Alignment.BottomCenter), height = 90.dp)
-            if (vault) {
-                VaultSelectionBar(vm, source, Modifier.align(Alignment.BottomCenter))
-            } else {
-                SelectionBar(vm = vm, source = source, trash = trash, modifier = Modifier.align(Alignment.BottomCenter))
-            }
+            SelectionBar(vm = vm, source = source, trash = trash, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -205,7 +200,6 @@ fun CollectionScreen(
     onBack: () -> Unit,
     onOpen: (List<MediaItem>, Int) -> Unit,
     flat: Boolean = false,
-    vault: Boolean = false,
     trailingExtra: @Composable () -> Unit = {},
 ) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -213,9 +207,9 @@ fun CollectionScreen(
     val selected by vm.selected.collectAsStateWithLifecycle()
     val selectMode by vm.selectMode.collectAsStateWithLifecycle()
     var confirmDeleteAll by remember { mutableStateOf(false) }
-    val entries = remember(items, flat, trash, vault) {
+    val entries = remember(items, flat, trash) {
         // "flat" = one continuous grid with no date headers (Recent album and Trash)
-        if (flat || trash || vault) items.map { Entry.Media(it) } else buildEntries(items)
+        if (flat || trash) items.map { Entry.Media(it) } else buildEntries(items)
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -262,7 +256,7 @@ fun CollectionScreen(
                 onSetSelected = { id, on -> vm.setSelected(id, on) },
                 bottomPad = BottomBarSpace + navBottomInset(),
                 modifier = Modifier.weight(1f),
-                emptyText = if (trash) "Trash is empty" else if (vault) "Your Vault is empty" else "Nothing here yet",
+                emptyText = if (trash) "Trash is empty" else "Nothing here yet",
             )
         }
         if (trash && !selectMode && items.isNotEmpty()) {
@@ -301,7 +295,7 @@ fun CollectionScreen(
                 onDismiss = { confirmDeleteAll = false },
             )
         }
-        SelectionBarHost(selectMode, vm, items, trash = trash, modifier = Modifier.align(Alignment.BottomCenter), vault = vault)
+        SelectionBarHost(selectMode, vm, items, trash = trash, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 

@@ -144,8 +144,19 @@ private fun bytesOf(items: List<MediaItem>): String = formatSize(items.sumOf { i
 
 /** Delete: to Trash on Android 11+, permanent before that. */
 @Composable
-fun TrashConfirm(items: List<MediaItem>, trashDays: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    if (Build.VERSION.SDK_INT >= 30) {
+fun TrashConfirm(items: List<MediaItem>, trashDays: Int, onConfirm: () -> Unit, onDismiss: () -> Unit, permanent: Boolean = false) {
+    if (permanent) {
+        ConfirmSheet(
+            title = "Delete ${subject(items)} for good?",
+            subtitle = bytesOf(items),
+            items = items,
+            notes = listOf(GIcons.Trash to "This skips Trash. They can't be restored."),
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = onConfirm,
+            onDismiss = onDismiss,
+        )
+    } else if (Build.VERSION.SDK_INT >= 30) {
         ConfirmSheet(
             title = "Move ${subject(items)} to Trash?",
             subtitle = bytesOf(items),
@@ -169,22 +180,6 @@ fun TrashConfirm(items: List<MediaItem>, trashDays: Int, onConfirm: () -> Unit, 
             onDismiss = onDismiss,
         )
     }
-}
-
-@Composable
-fun VaultConfirm(items: List<MediaItem>, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    ConfirmSheet(
-        title = "Move ${subject(items)} to the Vault?",
-        subtitle = bytesOf(items),
-        items = items,
-        notes = listOf(
-            GIcons.Lock to "They're hidden from your gallery and need your vault lock to open.",
-            GIcons.Check to "The originals are removed after the move. Android may ask you to confirm once.",
-        ),
-        confirmLabel = "Move to Vault",
-        onConfirm = onConfirm,
-        onDismiss = onDismiss,
-    )
 }
 
 @Composable

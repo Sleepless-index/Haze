@@ -84,9 +84,9 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     fun setShuffle(v: Boolean) = viewModelScope.launch { g.settings.setShuffle(v) }
     fun setAutoNext(v: Boolean) = viewModelScope.launch { g.settings.setAutoNext(v) }
     fun setStripLocation(v: Boolean) = viewModelScope.launch { g.settings.setStripLocation(v) }
-    fun setVaultLock(v: String) = viewModelScope.launch { g.settings.setVaultLock(v) }
     fun setBgPlay(v: Boolean) = viewModelScope.launch { g.settings.setBgPlay(v) }
     fun setFrameTools(v: Boolean) = viewModelScope.launch { g.settings.setFrameTools(v) }
+    fun setDeletePermanently(v: Boolean) = viewModelScope.launch { g.settings.setDeletePermanently(v) }
 
     // ---- media ----------------------------------------------------------
     /** Everything MediaStore returned, including items in hidden albums. */
@@ -490,7 +490,6 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         _viewerList.value.firstOrNull { it.id == id }
             ?: items.value.firstOrNull { it.id == id }
             ?: _trashed.value.firstOrNull { it.id == id }
-            ?: _vault.value.firstOrNull { it.id == id }
 
     // ---- favorites ------------------------------------------------------
     fun toggleFavorite(ids: Collection<Long>) {
@@ -520,7 +519,9 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun requestTrash(list: List<MediaItem>) {
-        if (list.isEmpty() || needsShowFirst(list)) return
+        if (list.isEmpty()) return
+        if (prefs.value.deletePermanently) { requestDeleteForever(list); return }
+        if (needsShowFirst(list)) return
         pendingIds = list.map { it.id }
         _events.tryEmit(UiEvent.Trash(list.map { it.uri }))
     }
@@ -636,67 +637,19 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         refresh(thenClearBusy = true)
     }
 
-    // ---- vault ----------------------------------------------------------
+    // ---- vault (removed) ------------------------------------------------
+    /** The Vault is gone: anything still stored in it is moved back into the gallery once. */
     private val vaultStore = VaultStore(app)
-    private val _vault = MutableStateFlow<List<MediaItem>>(emptyList())
-    val vault: StateFlow<List<MediaItem>> = _vault
-    val vaultUnlocked = MutableStateFlow(false)
 
-    fun unlockVault() {
-        vaultUnlocked.value = true
-        loadVault()
-    }
-
-    fun lockVault() {
-        vaultUnlocked.value = false
-    }
-
-    fun loadVault() {
-        viewModelScope.launch { _vault.value = vaultStore.list() }
-    }
-
-    fun moveToVault(list: List<MediaItem>) {
-        if (list.isEmpty()) return
+    init {
         viewModelScope.launch {
-            setBusy("Moving ${countText(list.size)} to the Vault")
-            val stored = try { vaultStore.add(list) } finally { _busy.value = null }
-            clearSelection()
-            loadVault()
-            if (stored.isEmpty()) {
-                message("Couldn't move those files to the Vault")
-            } else {
-                // With All files access the originals are removed right away, with no prompt to wait for.
-                message(
-                    if (sleepless_index.haze.data.MediaOps.hasAllFiles()) "Moved ${stored.size} to the Vault"
-                    else "Moved ${stored.size} to the Vault. Confirm to remove the originals."
-                )
-                // Permanently remove the originals so they don't linger in the gallery or trash.
-                requestDeleteForever(stored)
+            val left = vaultStore.list()
+            if (left.isEmpty()) return@launch
+            val n = vaultStore.restore(left)
+            if (n > 0) {
+                refresh()
+                message("Restored $n ${if (n == 1) "file" else "files"} from the Vault")
             }
-        }
-    }
-
-    fun vaultRestore(list: List<MediaItem>) {
-        if (list.isEmpty()) return
-        viewModelScope.launch {
-            setBusy("Restoring ${countText(list.size)}")
-            val n = try { vaultStore.restore(list) } finally { _busy.value = null }
-            clearSelection()
-            _viewerList.value = _viewerList.value.filter { v -> list.none { it.id == v.id } }
-            loadVault()
-            refresh()
-            message(if (n > 0) "Restored $n to your gallery" else "Couldn't restore those files")
-        }
-    }
-
-    fun vaultDelete(list: List<MediaItem>) {
-        if (list.isEmpty()) return
-        viewModelScope.launch {
-            setBusy("Deleting ${countText(list.size)}")
-            try { vaultStore.delete(list) } finally { _busy.value = null }
-            clearSelection()
-            _viewerList.value = _viewerList.value.filter { v -> list.none { it.id == v.id } }
-            loadVault()
         }
     }
 

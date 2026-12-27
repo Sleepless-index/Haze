@@ -329,24 +329,18 @@ fun CleanupReviewScreen(
         else -> "Large videos"
     }
 
-    var index by rememberSaveable { mutableIntStateOf(0) }
-    val safeIndex = index.coerceIn(0, (groups.size - 1).coerceAtLeast(0))
-    val group = groups.getOrNull(safeIndex)
+    // Everything at once: one flat list, each item remembers the group it came from.
+    val entries = remember(groups) { groups.flatMap { g -> g.items.map { it to g } } }
+    val flat = remember(entries) { entries.map { it.first } }
     // Taps flip the suggested choice: the suggestion itself isn't stored.
     val flipped = remember { mutableStateMapOf<Long, Boolean>() }
-    var acrossAll by rememberSaveable { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<List<MediaItem>?>(null) }
 
     fun isSelected(m: MediaItem, g: CleanupGroup): Boolean =
         (grouped && m.id != g.keepId) != (flipped[m.id] == true)
 
-    val across = acrossAll && grouped && groups.size > 1
-    val chosen = when {
-        group == null -> emptyList()
-        across -> groups.flatMap { g -> g.items.filter { isSelected(it, g) } }
-        else -> group.items.filter { isSelected(it, group) }
-    }
+    val chosen = entries.filter { (m, g) -> isSelected(m, g) }.map { it.first }
 
     // Once the system confirms the removal (the files leave the library), count it as freed.
     LaunchedEffect(present) {
@@ -372,34 +366,25 @@ fun CleanupReviewScreen(
                 GIconButton(GIcons.Back, "Back", onClick = onBack)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = cs.onBackground)
-                    if (group != null) {
+                    if (flat.isNotEmpty()) {
                         Text(
-                            if (grouped) {
-                                val whenText = DateTimeFormatter.ofPattern("h:mm a, MMM d", Locale.getDefault())
-                                    .format(Instant.ofEpochMilli(group.items.first().dateMs).atZone(ZoneId.systemDefault()))
-                                "Group ${safeIndex + 1} of ${groups.size} · taken $whenText"
-                            } else {
-                                "${group.items.size} items · ${formatSize(group.items.sumOf { it.sizeBytes })}"
-                            },
+                            if (grouped) "${flat.size} items in ${groups.size} groups · ${formatSize(flat.sumOf { it.sizeBytes })}"
+                            else "${flat.size} items · ${formatSize(flat.sumOf { it.sizeBytes })}",
                             fontSize = 13.sp, color = cs.onSurfaceVariant,
                         )
                     }
                 }
-                if (grouped && groups.size > 1) {
-                    GIconButton(GIcons.Back, "Previous group", onClick = { index = (safeIndex - 1 + groups.size) % groups.size }, size = 40.dp)
-                    GIconButton(GIcons.ChevronRight, "Next group", onClick = { index = (safeIndex + 1) % groups.size }, size = 40.dp)
-                }
             }
 
-            if (group != null) {
+            if (flat.isNotEmpty()) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 190.dp + navBottom),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 110.dp + navBottom),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    items(group.items, key = { "${it.id}_${it.isVideo}" }) { m ->
+                    items(entries, key = { (m, _) -> "${m.id}_${m.isVideo}" }) { (m, group) ->
                         val sel = isSelected(m, group)
                         val isKeep = m.id == group.keepId && !sel
                         val shape = RoundedCornerShape(20.dp)
@@ -411,7 +396,7 @@ fun CleanupReviewScreen(
                                 .background(cs.surfaceVariant)
                                 .border(BorderStroke(2.5.dp, if (isKeep) cs.primary else cs.outline), shape)
                                 .bounceClick(
-                                    onLongClick = { onOpen(group.items, group.items.indexOf(m)) },
+                                    onLongClick = { onOpen(flat, flat.indexOf(m)) },
                                     onClick = {
                                         val next = !sel
                                         val after = group.items.count { if (it.id == m.id) next else isSelected(it, group) }
@@ -485,7 +470,7 @@ fun CleanupReviewScreen(
             }
         }
 
-        if (group != null) {
+        if (flat.isNotEmpty()) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -494,52 +479,6 @@ fun CleanupReviewScreen(
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp + navBottom),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (grouped) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(cs.surface)
-                                .bounceClick(onClick = { if (safeIndex < groups.size - 1) index = safeIndex + 1 else onBack() }),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                "Keep all and skip",
-                                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurfaceVariant,
-                                maxLines = 1, softWrap = false,
-                            )
-                        }
-                        if (groups.size > 1) {
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(cs.primary.copy(alpha = if (across) 0.28f else 0.16f))
-                                    .bounceClick(onClick = { acrossAll = !acrossAll }),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                androidx.compose.animation.AnimatedContent(
-                                    targetState = across,
-                                    transitionSpec = {
-                                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
-                                            androidx.compose.animation.scaleIn(initialScale = 0.9f)) togetherWith
-                                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))
-                                    },
-                                    label = "selectAll",
-                                ) { on ->
-                                    Text(
-                                        if (on) "Only this group" else "Select all recommended",
-                                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = cs.primary,
-                                        maxLines = 1, softWrap = false,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
                 val can = chosen.isNotEmpty()
                 Box(
                     Modifier
@@ -553,7 +492,6 @@ fun CleanupReviewScreen(
                     Text(
                         when {
                             !can -> "Select what to remove"
-                            across -> "Remove ${chosen.size} from ${groups.size} groups · frees ${formatSize(chosen.sumOf { it.sizeBytes })}"
                             else -> "Remove ${chosen.size} · frees ${formatSize(chosen.sumOf { it.sizeBytes })}"
                         },
                         fontSize = 15.sp, fontWeight = FontWeight.Bold,
@@ -569,6 +507,7 @@ fun CleanupReviewScreen(
         TrashConfirm(
             items = toRemove,
             trashDays = prefs.trashDays,
+            permanent = prefs.deletePermanently,
             onConfirm = {
                 confirm = false
                 pending = toRemove

@@ -35,7 +35,6 @@ class GalleryApp : Application(), ImageLoaderFactory {
             .components {
                 add(sleepless_index.haze.data.ThumbCacheFetcher.Factory(app))
                 add(sleepless_index.haze.data.MediaThumbFetcher.Factory(app))
-                add(sleepless_index.haze.data.VaultVideoFrameFetcher.Factory(app))
                 add(VideoFrameDecoder.Factory())
                 add(ImageDecoderDecoder.Factory())
             }

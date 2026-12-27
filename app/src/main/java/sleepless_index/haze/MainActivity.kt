@@ -213,20 +213,11 @@ class MainActivity : FragmentActivity() {
                     onGrantAll = { grantAll() },
                     onRequestMedia = { permissionLauncher.launch(mediaRequest()) },
                     onRequestAllFiles = { openAllFilesSettings() },
-                    onSecure = { secure ->
-                        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    },
                 )
                 sleepless_index.haze.ui.BusyOverlay(vm)
               }
             }
         }
-    }
-
-    override fun onStop() {
-        super.onStop()
-        if (!isChangingConfigurations) vm.lockVault()
     }
 
     override fun onStart() {
